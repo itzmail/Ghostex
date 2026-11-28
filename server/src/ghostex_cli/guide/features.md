@@ -2690,9 +2690,9 @@ once (in its terminal), each new session opens on that guide, and a chat message
 waits until you finish or skip it.
 Command Code chats show your messages, its replies and thinking, the tools it
 runs with their results and pictures, and its compaction summaries, and they can
-be exported like any other chat. Its hooks do not name the conversation, so a
-new session's chat appears after its first message, and a woken session resumes
-the same conversation. The model pill shows the model and reasoning effort
+be exported like any other chat. A new session opens in chat right away, and
+the conversation shows up there once you send the first message (Command Code
+saves it only then); a woken session resumes the same conversation. The model pill shows the model and reasoning effort
 Command Code is running; its menu lists the models of your Command Code plan and
 the efforts the chosen model offers, and a pick types `/model` and `/effort`
 into the session (Command Code saves them as its defaults too). The mode button

@@ -100,7 +100,13 @@ pub(crate) fn discover_commandcode_session_for_session(
     let key = |row: &Value| (row.get("projectId").cloned(), row.get("sessionId").cloned());
     let mut claimed = Vec::new();
     let mut rivals = Vec::new();
-    for other in sessions {
+    // A targeted repair hands over only its own row, so the other running sessions, which can
+    // be rivals or own a file, are read here as well.
+    let running = repository.running_sessions().ok();
+    let others = sessions
+        .iter()
+        .chain(running.iter().flat_map(|running| running.iter()));
+    for other in others {
         if key(other) == key(session) || !crate::agents::is_active_identity_owner(other) {
             continue;
         }
@@ -109,7 +115,7 @@ pub(crate) fn discover_commandcode_session_for_session(
             if let Some((other_cwd, other_ms)) =
                 crate::session_chat_freebuff::freebuff_session_context(repository, other)
             {
-                if other_cwd == cwd {
+                if same_session_folder(&other_cwd, &cwd) {
                     rivals.push((other_ms, bound.is_some()));
                 }
             }
@@ -117,6 +123,15 @@ pub(crate) fn discover_commandcode_session_for_session(
         claimed.extend(bound);
     }
     discover_commandcode_session(&projects_root(), &cwd, created_ms, &rivals, &claimed)
+}
+
+/// Whether two session folders name the same directory, including symlink aliases
+/// (`/tmp/work` is `/private/tmp/work`).
+fn same_session_folder(left: &Path, right: &Path) -> bool {
+    match (fs::canonicalize(left), fs::canonicalize(right)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => left == right,
+    }
 }
 
 /// `rivals` are the other live Command Code sessions of the same folder: (created at, has a file).

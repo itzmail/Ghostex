@@ -178,10 +178,11 @@ pub fn decode_commandcode_turn_lifecycle(
                     .any(|item| item.get("type").and_then(Value::as_str) == Some("tool_use"))
             })
     };
-    let has_content = message
-        .get("content")
-        .and_then(Value::as_array)
-        .is_some_and(|items| !items.is_empty());
+    let has_content = match message.get("content") {
+        Some(Value::String(text)) => !text.trim().is_empty(),
+        Some(Value::Array(items)) => !items.is_empty(),
+        _ => false,
+    };
     let state = match message.get("role").and_then(Value::as_str)? {
         "user" if is_compaction_summary(message) => return None,
         "user" => match user_source(message) {

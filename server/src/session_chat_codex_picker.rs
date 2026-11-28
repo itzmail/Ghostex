@@ -14,8 +14,8 @@ use std::time::Duration;
 
 #[path = "session_chat_provider_model_picker.rs"]
 mod provider_model_picker;
-use provider_model_picker::empryo_picker;
 pub(crate) use provider_model_picker::run_provider_model_picker_job;
+use provider_model_picker::{commandcode_picker, empryo_picker};
 #[path = "session_chat_claude_effort_slider.rs"]
 mod claude_effort_slider;
 pub(crate) use claude_effort_slider::{
@@ -499,6 +499,8 @@ struct CodexPickerPlan {
     hermes_provider: Option<String>,
     /// Empryo only: the session's `session.jsonl`, whose `meta.json` names the tab's model.
     empryo_session_log: Option<std::path::PathBuf>,
+    /// Command Code only: the session's transcript, which records the model and effort it runs.
+    commandcode_transcript: Option<std::path::PathBuf>,
     /// The session's activity said its agent was in a turn when the pick was taken
     /// (`agent_turn_running` in session_chat_model_selection.rs).
     agent_working: bool,
@@ -1954,6 +1956,10 @@ pub(crate) async fn select_session_chat_model(
         hermes_provider,
         empryo_session_log: empryo_picker::plan_session_log(
             state,
+            agent.as_deref(),
+            &target.session,
+        ),
+        commandcode_transcript: commandcode_picker::plan_transcript(
             agent.as_deref(),
             &target.session,
         ),

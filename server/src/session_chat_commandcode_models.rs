@@ -202,6 +202,20 @@ pub(crate) fn transcript_model_and_effort(path: &Path) -> (Option<String>, Optio
     (model, effort)
 }
 
+/// The model and effort one session runs on: what its transcript last recorded, else Command
+/// Code's defaults. `config.json` is shared by every Command Code session, so it alone cannot
+/// tell what this session runs.
+pub(crate) fn session_model_and_effort(
+    transcript: Option<&Path>,
+) -> (Option<String>, Option<String>) {
+    let (recorded_model, recorded_effort) = transcript
+        .map(transcript_model_and_effort)
+        .unwrap_or((None, None));
+    let model = recorded_model.or_else(configured_model);
+    let effort = recorded_effort.or_else(|| model.as_deref().and_then(configured_effort));
+    (model, effort)
+}
+
 /// The stored reading of a Command Code session: the lineup, and the model and effort in effect.
 pub fn read_commandcode_selection(
     repository: &DomainRepository<'_>,

@@ -730,9 +730,9 @@ pub(crate) fn get_terminal_title_detected_agent_name(title: &str) -> Option<Stri
         "cursor",
         "pi",
     ]
-        .into_iter()
-        .find(|agent| is_explicit_agent_program_terminal_title(&normalized, agent))
-        .map(str::to_string)
+    .into_iter()
+    .find(|agent| is_explicit_agent_program_terminal_title(&normalized, agent))
+    .map(str::to_string)
 }
 
 pub(crate) fn is_explicit_agent_program_terminal_title(title: &str, agent_name: &str) -> bool {
@@ -743,11 +743,13 @@ pub(crate) fn is_explicit_agent_program_terminal_title(title: &str, agent_name: 
         }
         "claude" => strip_one_leading_title_marker(title).eq_ignore_ascii_case("Claude Code"),
         // Command Code titles its terminal `⌘ Command Code · <folder> · <model>`.
-        "command-code" => title
-            .trim_start_matches('\u{2318}')
-            .trim()
-            .to_ascii_lowercase()
-            .starts_with("command code"),
+        "command-code" => {
+            let name = title
+                .trim_start_matches('\u{2318}')
+                .trim()
+                .to_ascii_lowercase();
+            name == "command code" || name.starts_with("command code \u{b7}")
+        }
         "codex" => matches!(
             strip_braille_dot_prefix(title)
                 .to_ascii_lowercase()

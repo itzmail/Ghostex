@@ -4,9 +4,25 @@
 
 use super::*;
 
-/// Whether Command Code's screen refused `level` (`◼ Unknown effort "<level>". Supported: …`).
-fn refused_effort(screen: &str, level: &str) -> bool {
-    screen.contains(&format!("Unknown effort \"{level}\""))
+/// How many times Command Code's screen shows it refused `level`
+/// (`◼ Unknown effort "<level>". Supported: …`); a refusal of an earlier pick can still be on screen.
+fn effort_refusals(screen: &str, level: &str) -> usize {
+    screen
+        .matches(&format!("Unknown effort \"{level}\""))
+        .count()
+}
+
+/// The session's transcript, so a pick is compared with what this session runs.
+pub(crate) fn plan_transcript(
+    agent: Option<&str>,
+    session: &serde_json::Value,
+) -> Option<std::path::PathBuf> {
+    (agent == Some("command-code")).then_some(())?;
+    crate::session_chat::resolve_session_chat_transcript_path(
+        crate::session_chat::SessionChatTranscriptAgent::CommandCode,
+        crate::server::read_runtime_text(session, "agentSessionId").as_deref(),
+        crate::server::read_runtime_text(session, "agentSessionPath").as_deref(),
+    )
 }
 
 impl PickerDriver<'_> {
@@ -22,8 +38,14 @@ impl PickerDriver<'_> {
         &self,
         plan: &CodexPickerPlan,
     ) -> Result<(), DomainStateError> {
-        use crate::session_chat_commandcode_models::{configured_effort, configured_model};
-        if !plan.model.is_empty() && configured_model().as_deref() != Some(plan.model.as_str()) {
+        use crate::session_chat_commandcode_models::{
+            configured_effort, configured_model, session_model_and_effort,
+        };
+        let (running_model, running_effort) =
+            session_model_and_effort(plan.commandcode_transcript.as_deref());
+        let switches_model =
+            !plan.model.is_empty() && running_model.as_deref() != Some(plan.model.as_str());
+        if switches_model {
             self.composer_ready("command-code").await?;
             self.run_commandcode_command(&format!("/model {}", plan.model))
                 .await?;
@@ -39,19 +61,29 @@ impl PickerDriver<'_> {
             })?;
         }
         let model = if plan.model.is_empty() {
-            configured_model().unwrap_or_default()
+            running_model.unwrap_or_default()
         } else {
             plan.model.clone()
         };
-        if plan.effort.is_empty() || configured_effort(&model).as_deref() == Some(&plan.effort) {
+        // After a model switch the session runs that model's saved level, not its former one.
+        let current_effort = if switches_model {
+            configured_effort(&model)
+        } else {
+            running_effort
+        };
+        if plan.effort.is_empty() || current_effort.as_deref() == Some(&plan.effort) {
             return Ok(());
         }
         self.composer_ready("command-code").await?;
+        let earlier_refusals = self
+            .capture()
+            .await
+            .map_or(0, |screen| effort_refusals(&screen, &plan.effort));
         self.run_commandcode_command(&format!("/effort {}", plan.effort))
             .await?;
         let refused = self
             .wait_for("applied Command Code effort", |screen| {
-                if refused_effort(screen, &plan.effort) {
+                if effort_refusals(screen, &plan.effort) > earlier_refusals {
                     return Some(true);
                 }
                 (configured_effort(&model).as_deref() == Some(&plan.effort)).then_some(false)
